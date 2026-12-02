@@ -1,25 +1,17 @@
 /**
  * Background audio controller:
- * - Plays /audio/dilruba-dilnasheen.mp3 starting at 27s and loops back to 27s
- * - Falls back to Web Audio API ambient soundtrack only if the MP3 fails to load
+ * - Plays /audio/dilruba-dilnasheen.m4a (pre-trimmed from 0:27, 773KB for instant load)
+ * - Unlocks immediately on any user gesture if browser blocks unmuted autoplay
+ * - Falls back to Web Audio API ambient soundtrack only if the audio fails to load
  */
 export function createAudioController(bgAudioEl) {
-  const SONG_START_SEC = 27;
-  let hasSeekedInitial = false;
   let ctx = null;
   let masterGain = null;
   let synthRunning = false;
   let synthTimer = null;
-  let mp3Failed = Boolean(bgAudioEl.error);
+  let audioFailed = Boolean(bgAudioEl.error);
 
-  bgAudioEl.volume = 0.8;
-
-  function seekToStart() {
-    if (bgAudioEl.readyState >= 1) {
-      bgAudioEl.currentTime = SONG_START_SEC;
-      hasSeekedInitial = true;
-    }
-  }
+  bgAudioEl.volume = 0.85;
 
   function ensureContext() {
     if (!ctx) {
@@ -88,11 +80,8 @@ export function createAudioController(bgAudioEl) {
     }
   }
 
-  function tryPlayMp3() {
-    if (mp3Failed) return;
-    if (!hasSeekedInitial) {
-      seekToStart();
-    }
+  function tryPlayAudio() {
+    if (audioFailed) return;
     const p = bgAudioEl.play();
     if (p && typeof p.then === 'function') {
       p.then(() => {
@@ -101,20 +90,9 @@ export function createAudioController(bgAudioEl) {
     }
   }
 
-  bgAudioEl.addEventListener('loadedmetadata', () => {
-    if (!hasSeekedInitial) {
-      seekToStart();
-    }
-  });
-
-  bgAudioEl.addEventListener('ended', () => {
-    seekToStart();
-    tryPlayMp3();
-  });
-
   bgAudioEl.addEventListener('canplay', () => {
-    mp3Failed = false;
-    tryPlayMp3();
+    audioFailed = false;
+    tryPlayAudio();
   });
 
   bgAudioEl.addEventListener('playing', () => {
@@ -122,22 +100,25 @@ export function createAudioController(bgAudioEl) {
   });
 
   bgAudioEl.addEventListener('error', () => {
-    mp3Failed = true;
+    audioFailed = true;
     startSynth();
   });
 
   const onGesture = () => {
-    if (mp3Failed) {
+    if (audioFailed) {
       ensureContext();
       startSynth();
-    } else {
-      tryPlayMp3();
+    } else if (bgAudioEl.paused) {
+      tryPlayAudio();
     }
   };
-  window.addEventListener('pointerdown', onGesture);
+
+  window.addEventListener('touchstart', onGesture, { passive: true });
+  window.addEventListener('pointerdown', onGesture, { passive: true });
+  window.addEventListener('click', onGesture);
   window.addEventListener('keydown', onGesture);
 
   if (bgAudioEl.readyState >= 2) {
-    tryPlayMp3();
+    tryPlayAudio();
   }
 }
