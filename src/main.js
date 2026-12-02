@@ -14,14 +14,24 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03050c);
 scene.fog = new THREE.FogExp2(0x03050c, 0.0065);
 
+const FOV_DEG = 52;
 const camera = new THREE.PerspectiveCamera(
-  52,
+  FOV_DEG,
   window.innerWidth / window.innerHeight,
   0.1,
-  400
+  500
 );
-const DEFAULT_CAM_POS = new THREE.Vector3(0, 20, 30);
-camera.position.copy(DEFAULT_CAM_POS);
+
+function getResponsiveCamZ(aspect) {
+  const vTan = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2));
+  const hTan = vTan * Math.max(aspect, 0.3);
+  const zForHeight = (31 / 2) / vTan;
+  const zForWidth = (34 / 2) / hTan;
+  return Math.max(30, zForHeight, zForWidth);
+}
+
+let responsiveCamZ = getResponsiveCamZ(window.innerWidth / window.innerHeight);
+camera.position.set(0, 20, responsiveCamZ);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -36,7 +46,7 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI * 0.495;
 controls.minDistance = 14;
-controls.maxDistance = 95;
+controls.maxDistance = 140;
 
 // Track whether user manually moved the camera so auto-choreography yields smoothly
 let userInteracting = false;
@@ -239,9 +249,12 @@ const bgAudio = document.getElementById('bg-audio');
 createAudioController(bgAudio);
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const aspect = window.innerWidth / window.innerHeight;
+  responsiveCamZ = getResponsiveCamZ(aspect);
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   composer.setSize(window.innerWidth, window.innerHeight);
 });
 
@@ -261,7 +274,7 @@ function animate() {
     const sway = Math.sin(realClock * 0.28) * 1.2;
     camera.position.x += (sway - camera.position.x) * 0.02;
     camera.position.y += (20.0 + Math.cos(realClock * 0.22) * 0.5 - camera.position.y) * 0.02;
-    camera.position.z += (30.0 - camera.position.z) * 0.02;
+    camera.position.z += (responsiveCamZ - camera.position.z) * 0.04;
   }
 
   updateDrones(showTime, realClock);
